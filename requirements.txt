@@ -1,0 +1,6 @@
+google-genai
+pillow
+pydub
+audioop-lts; python_version >= "3.13"
+requests
+python-dotenv
