@@ -30,8 +30,10 @@ Tələb olunan paketlər:
 Mühit dəyişənləri (.env):
   GEMINI_API_KEY=...
   ELEVENLABS_API_KEY=...
-  ELEVENLABS_MALE_VOICE_ID=...
-  ELEVENLABS_FEMALE_VOICE_ID=...
+  ELEVENLABS_MALE_VOICE_ID=...     # boş qalsa: Arif (az, gənc kişi)
+  ELEVENLABS_FEMALE_VOICE_ID=...   # boş qalsa: Amalya (az, gənc qadın)
+
+ref1_oglan.jpg / ref2_qiz.jpg yoxdursa, aparıcıların portreti AI ilə avtomatik yaradılır.
 
 İstifadə:
   python build_yevlax_video.py --step images
@@ -78,6 +80,8 @@ FINAL_VIDEO = OUT_DIR / "yevlax_gencler_evi_final_9x16.mp4"
 IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 VIDEO_MODEL = os.getenv("GEMINI_VIDEO_MODEL", "veo-3.0-generate-001")
 ELEVENLABS_MODEL = "eleven_multilingual_v2"
+DEFAULT_MALE_VOICE = "ZQJv3hwvRAIC7fvWZ1Qr"    # ElevenLabs: Arif — Azerbaijani Narrator
+DEFAULT_FEMALE_VOICE = "DZaip8UahF0Qri1FxU8M"  # ElevenLabs: Amalya — Warm & Friendly
 VEO_PERSON_GENERATION = os.getenv("VEO_PERSON_GENERATION", "allow_adult")
 
 SHOT_SEC = 8.0
@@ -125,8 +129,58 @@ def get_gemini_client() -> genai.Client:
 # ---------------------------------------------------------------------------
 # ADDIM 1: Nano Banana (Gemini Image) ilə 10 Kadr Fotosunun Generasiyası
 # ---------------------------------------------------------------------------
+# Real foto verilmədikdə istifadə olunan AI aparıcılar (uydurma şəxslər)
+PERSONA_PROMPTS: Dict[str, str] = {
+    "Ref 1": (
+        "Photorealistic head-and-shoulders portrait of a fictional young Azerbaijani man, "
+        "about 24 years old, short dark hair, neatly trimmed light beard, warm friendly smile, "
+        "wearing a navy blue casual shirt. He is a youth podcast host. Soft studio lighting, "
+        "neutral light-grey background, looking at camera, sharp focus, natural skin texture."
+    ),
+    "Ref 2": (
+        "Photorealistic head-and-shoulders portrait of a fictional young Azerbaijani woman, "
+        "about 23 years old, long dark-brown hair, natural makeup, confident warm smile, "
+        "wearing a cream-coloured blouse. She is a youth podcast host. Soft studio lighting, "
+        "neutral light-grey background, looking at camera, sharp focus, natural skin texture."
+    ),
+}
+
+
+def save_first_image(response, out_path: Path, label: str) -> None:
+    candidates = response.candidates or []
+    parts = []
+    if candidates and candidates[0].content is not None:
+        parts = candidates[0].content.parts or []
+    for part in parts:
+        if part.inline_data is not None:
+            out_path.write_bytes(part.inline_data.data)
+            return
+    reason = candidates[0].finish_reason if candidates else response.prompt_feedback
+    raise RuntimeError(f"{label} üçün şəkil qaytarılmadı (səbəb: {reason}).")
+
+
+def generate_personas(client: "genai.Client") -> None:
+    """ref1/ref2 yoxdursa, aparıcıların portretini AI ilə yaradır."""
+    for key, prompt in PERSONA_PROMPTS.items():
+        path = REF_FILES[key]
+        if path.exists():
+            continue
+        print(f"[PERSONA] {path} yoxdur — AI aparıcı portreti yaradılır...")
+        response = client.models.generate_content(
+            model=IMAGE_MODEL,
+            contents=[prompt],
+            config=types.GenerateContentConfig(
+                response_modalities=["IMAGE"],
+                image_config=types.ImageConfig(aspect_ratio="3:4"),
+            ),
+        )
+        save_first_image(response, path, key)
+        print(f"[OK] {path}")
+
+
 def generate_images(shots: List[dict], force: bool = False) -> None:
     client = get_gemini_client()
+    generate_personas(client)
 
     for idx, shot in enumerate(shots, start=1):
         out_img = FRAMES_DIR / f"kadr_{idx:02d}.png"
@@ -293,8 +347,8 @@ def timings_path(idx: int) -> Path:
 
 
 def generate_audio(shots: List[dict], force: bool = False) -> None:
-    male_voice = os.getenv("ELEVENLABS_MALE_VOICE_ID")
-    female_voice = os.getenv("ELEVENLABS_FEMALE_VOICE_ID")
+    male_voice = os.getenv("ELEVENLABS_MALE_VOICE_ID") or DEFAULT_MALE_VOICE
+    female_voice = os.getenv("ELEVENLABS_FEMALE_VOICE_ID") or DEFAULT_FEMALE_VOICE
     if not male_voice or not female_voice:
         raise EnvironmentError(
             "ELEVENLABS_MALE_VOICE_ID və ELEVENLABS_FEMALE_VOICE_ID təyin edilməlidir."
@@ -528,12 +582,12 @@ def preflight(step: str) -> None:
         missing.append(str(JSON_PATH))
     if step in ("images", "all"):
         for key, path in REF_FILES.items():
-            if key != "Ref 5" and not path.exists():
+            if key not in ("Ref 1", "Ref 2", "Ref 5") and not path.exists():
                 missing.append(str(path))
     if step in ("images", "videos", "all") and not os.getenv("GEMINI_API_KEY"):
         missing.append("GEMINI_API_KEY (.env)")
     if step in ("audio", "all"):
-        for var in ("ELEVENLABS_API_KEY", "ELEVENLABS_MALE_VOICE_ID", "ELEVENLABS_FEMALE_VOICE_ID"):
+        for var in ("ELEVENLABS_API_KEY",):
             if not os.getenv(var):
                 missing.append(f"{var} (.env)")
     if step in ("assemble", "all") and not shutil.which("ffmpeg"):
