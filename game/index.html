@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<title>Driver Yevlax</title>
+<meta name="claude:search" content="3D avtomobil simulatoru: Yevlax şəhərinin real küçə xəritəsində klassik sedan sürmək. Browser driving simulator on the real street map of Yevlakh, Azerbaijan, with manual or automatic gears, three cameras, night mode, a minimap and touch controls for phones.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;600;800&display=swap">
+<style>
+:root{--sign:#12468f;--ink:#fff;--dust:#e9d9b4;--red:#c9302c;--panel:#10233fe6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#a9c3d6;color:var(--ink);font:16px/1.4 "Roboto Condensed",Arial,sans-serif;color-scheme:dark}
+body{touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+button:focus-visible,a:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud button{pointer-events:auto}
+#street{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--sign);border:2px solid #fff;border-radius:6px;padding:4px 16px;font-weight:600;font-size:18px;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px #0005}
+#map{position:absolute;top:12px;left:12px;width:132px;height:132px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px #0006;background:#d8cba6}
+#tools{position:absolute;top:12px;right:12px;display:grid;gap:8px}
+#tools button{min-width:76px;height:44px;border-radius:8px;background:var(--panel);font-size:15px;font-weight:600;padding:0 10px}
+#tools button[aria-pressed=true]{background:#fff;color:#10233f}
+#dash{position:absolute;bottom:12px;right:12px;width:200px;height:163px}
+.touch #dash{right:auto;left:196px;width:132px;height:108px}
+#dash svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 6px #0006)}
+.pad{position:absolute;display:none}
+.touch .pad{display:block}
+#wheel{left:16px;bottom:18px;width:168px;height:168px;pointer-events:auto;touch-action:none}
+#wheel svg{width:100%;height:100%;filter:drop-shadow(0 2px 6px #0007)}
+#pedals{right:14px;bottom:18px;display:none;gap:10px;align-items:end}
+.touch #pedals{display:flex}
+#pedals button{width:74px;border-radius:12px;background:var(--panel);border:2px solid #ffffff90;font-weight:600;font-size:15px}
+#pedals button.on{background:#fff;color:#10233f}
+#gas{height:140px}#brk{height:104px}
+#pedals #hand{position:absolute;right:0;bottom:152px;height:44px;width:158px}
+#shift{position:absolute;right:14px;bottom:226px;display:none;gap:10px}
+.touch #shift.on{display:flex}
+#shift button{width:74px;height:44px;border-radius:12px;background:var(--panel);font-size:16px;font-weight:600}
+#toast{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:var(--red);padding:6px 14px;border-radius:6px;font-weight:600;opacity:0;transition:opacity .25s;text-align:center}
+#toast.on{opacity:1}
+#menu{position:fixed;inset:0;display:flex;align-items:end;background:linear-gradient(90deg,#0c1f3bd9 0,#0c1f3b99 40%,#0c1f3b00 75%);overflow:auto;touch-action:pan-y}
+#menu>div{width:min(480px,100%);padding:24px;margin-top:auto}
+h1{font-weight:800;font-size:clamp(38px,8vw,60px);line-height:1;margin:0 0 8px}
+#menu p{margin:0 0 14px;max-width:42ch}
+.lbl{font-weight:600;margin:0 0 6px;display:block}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.opts button{min-height:44px;padding:0 14px;border-radius:8px;background:#ffffff26;font-weight:600}
+.opts button[aria-pressed=true]{background:#fff;color:#10233f}
+#cols button{width:44px;padding:0;border:3px solid #ffffff55}
+#cols button[aria-pressed=true]{border-color:#ffd34d;background:var(--c)}
+#go{position:sticky;bottom:10px;width:100%;height:58px;border-radius:10px;background:var(--red);font-size:22px;font-weight:800}
+#go:disabled{background:#5a6b84;cursor:wait}
+#keys{font-size:15px;color:#dfe8f5;margin:14px 0 0!important}
+.touch #keys .kb,body:not(.touch) #keys .tc{display:none}
+#src{font-size:13px;color:#c6d2e3;margin:10px 0 0!important}#src a{color:inherit}
+@media(max-width:560px) and (orientation:portrait){
+ #menu{background:linear-gradient(0deg,#0c1f3bf2 0,#0c1f3bd0 60%,#0c1f3b00 100%)}
+ #map{width:104px;height:104px}#street{top:124px;left:12px;transform:none;max-width:70vw}#toast{top:280px}
+ .touch #dash{left:12px;bottom:auto;top:166px;width:120px;height:98px}#wheel{width:150px;height:150px}
+}
+@media(max-height:560px){body:not(.touch) #tools{grid-template-columns:auto auto}}
+@media(max-height:430px){#menu>div{width:min(640px,100%);padding:14px 20px}#menu p{margin-bottom:8px}.opts{margin-bottom:8px}h1{font-size:34px}#map{width:104px;height:104px}#intro{display:none}#wheel{width:150px;height:150px}#gas{height:112px}#brk{height:88px}#pedals #hand{bottom:122px}#tools{grid-template-columns:auto auto}#shift{right:184px;bottom:18px}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Oyun görüntüsü"></canvas>
+<div id="hud" hidden>
+  <canvas id="map" width="264" height="264" aria-label="Kiçik xəritə"></canvas>
+  <div id="street"></div>
+  <div id="toast" role="status"></div>
+  <div id="tools">
+    <button id="bCam">Kamera</button><button id="bNight" aria-pressed="false">Gecə</button>
+    <button id="bGear" aria-pressed="false">Mexanika</button><button id="bSnd" aria-pressed="true">Səs</button>
+    <button id="bReset">Yola qaytar</button><button id="bMenu">Menyu</button>
+  </div>
+  <div id="dash"><svg viewBox="0 0 184 150" aria-hidden="true">
+    <path d="M27 137A80 80 0 1 1 157 137Z" fill="#0b1626e8" stroke="#fff" stroke-width="2.5"/>
+    <g id="ticks"></g>
+    <path id="rev" fill="none" stroke="#ffb13d" stroke-width="5"/>
+    <path id="needle" d="M90 92L92 28L94 92Z" fill="#ff4b3e"/><circle cx="92" cy="90" r="6" fill="#fff"/>
+    <text id="spd" x="92" y="124" text-anchor="middle" fill="#fff" font-size="27" font-weight="800">0</text>
+    <text x="131" y="124" text-anchor="middle" fill="#cfd9e8" font-size="13">km/s</text>
+    <text id="gear" x="56" y="124" text-anchor="middle" fill="#ffd34d" font-size="22" font-weight="800">1</text>
+  </svg></div>
+  <div class="pad" id="wheel" aria-label="Sükan"><svg viewBox="-50 -50 100 100"><g id="wrot"><circle r="42" fill="#0b162666" stroke="#fff" stroke-width="8"/><path d="M-40 0H40M0 0V40" stroke="#fff" stroke-width="7"/><circle r="11" fill="#fff"/></g></svg></div>
+  <div class="pad" id="pedals"><button id="hand">Əl əyləci</button><button id="brk">Əyləc</button><button id="gas">Qaz</button></div>
+  <div id="shift"><button id="sDn">− ötür.</button><button id="sUp">+ ötür.</button></div>
+</div>
+<div id="menu"><div>
+  <h1>Driver Yevlax</h1>
+  <p id="intro">Yevlaxın real küçə xəritəsi, klassik arxa ötürücülü sedan. Küçələr, çay, dəmiryolu və bina konturları həqiqidir. Binaların üzü və hündürlüyü hələ təxminidir.</p>
+  <span class="lbl">Haradan başlayaq?</span><div class="opts" id="spots"></div>
+  <span class="lbl">Maşının rəngi</span><div class="opts" id="cols"></div>
+  <button id="go" disabled>Şəhər yüklənir…</button>
+  <p id="keys"><span class="kb">W A S D və ya oxlar: sürmək. Boşluq: əl əyləci. C: kamera. N: gecə. G: mexanika, Q və E: ötürücü. R: yola qaytar.</span><span class="tc">Solda sükanı fırladın, sağda pedalları basın. Dayanandan sonra əyləci saxlasanız, maşın geri gedir. Telefonu yan tutmaq daha rahatdır.</span></p>
+  <p id="src">Xəritə: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, Microsoft, <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (ODbL)</p>
+</div></div>
+<script src="physics.js"></script>
+<script src="map.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
