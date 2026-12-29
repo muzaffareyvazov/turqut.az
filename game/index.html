@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Driver Yevlax</title>
-<meta name="claude:search" content="3D avtomobil simulatoru: Yevlax şəhərinin real küçə xəritəsində klassik sedan sürmək. Browser driving simulator on the real street map of Yevlakh, Azerbaijan, with manual or automatic gears, three cameras, night mode, a minimap and touch controls for phones.">
+<meta name="claude:search" content="3D avtomobil simulatoru: Yevlax şəhərinin real küçə xəritəsində VAZ sürmək və piyada gəzmək. Browser open-world driving game with classic VAZ cars on the real street map of Yevlakh, Azerbaijan, with manual or automatic gears, three cameras, night mode, a minimap and touch controls for phones.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;600;800&display=swap">
 <style>
@@ -62,16 +62,30 @@ h1{font-weight:800;font-size:clamp(38px,8vw,60px);line-height:1;margin:0 0 8px}
 }
 @media(max-height:560px){body:not(.touch) #tools{grid-template-columns:auto auto}}
 @media(max-height:430px){#menu>div{width:min(640px,100%);padding:14px 20px}#menu p{margin-bottom:8px}.opts{margin-bottom:8px}h1{font-size:34px}#map{width:104px;height:104px}#intro{display:none}#wheel{width:150px;height:150px}#gas{height:112px}#brk{height:88px}#pedals #hand{bottom:122px}#tools{grid-template-columns:auto auto}#shift{right:184px;bottom:18px}}
+#film{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 55%,#0a060055 100%),linear-gradient(0deg,#0000 80%,#00000026 100%)}
+#map{border-radius:10px}
+#street{background:none;border:0;box-shadow:none;font-weight:800;font-style:italic;font-size:22px;text-shadow:0 2px 0 #000,0 0 5px #000a}
+#bUse{position:absolute;right:226px;bottom:18px;height:52px;min-width:96px;padding:0 18px;border-radius:12px;background:#ffd34d;color:#10233f;font-weight:800;font-size:18px}
+.touch #bUse{right:190px;bottom:18px}
+.pad#stick{left:18px;bottom:18px;width:160px;height:160px;border-radius:50%;background:#0b162666;border:3px solid #ffffffb0;pointer-events:auto;touch-action:none;display:none}
+#nub{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:#fff}
+.touch.foot .pad#stick{display:block}
+.foot #dash,.foot #wheel,.touch.foot #pedals,.foot #shift{display:none!important}
+.touch.foot #bUse{right:24px;bottom:30px}
+body:not(.touch) #map{top:auto;bottom:14px;width:190px;height:190px}
+@media(max-width:560px) and (orientation:portrait){.touch #bUse{right:14px;bottom:226px}.touch #shift{bottom:290px}}
+@media(max-height:430px){.touch #bUse{bottom:18px;right:188px}.touch #shift.on{right:188px;bottom:78px}}
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="Oyun görüntüsü"></canvas>
+<div id="film"></div>
 <div id="hud" hidden>
   <canvas id="map" width="264" height="264" aria-label="Kiçik xəritə"></canvas>
   <div id="street"></div>
   <div id="toast" role="status"></div>
   <div id="tools">
-    <button id="bCam">Kamera</button><button id="bNight" aria-pressed="false">Gecə</button>
+    <button id="bCam">Kamera</button><button id="bNight">Qürub</button>
     <button id="bGear" aria-pressed="false">Mexanika</button><button id="bSnd" aria-pressed="true">Səs</button>
     <button id="bReset">Yola qaytar</button><button id="bMenu">Menyu</button>
   </div>
@@ -85,20 +99,25 @@ h1{font-weight:800;font-size:clamp(38px,8vw,60px);line-height:1;margin:0 0 8px}
     <text id="gear" x="56" y="124" text-anchor="middle" fill="#ffd34d" font-size="22" font-weight="800">1</text>
   </svg></div>
   <div class="pad" id="wheel" aria-label="Sükan"><svg viewBox="-50 -50 100 100"><g id="wrot"><circle r="42" fill="#0b162666" stroke="#fff" stroke-width="8"/><path d="M-40 0H40M0 0V40" stroke="#fff" stroke-width="7"/><circle r="11" fill="#fff"/></g></svg></div>
+  <div class="pad" id="stick" aria-label="Gəzmək"><div id="nub"></div></div>
+  <button id="bUse" hidden>Düş</button>
   <div class="pad" id="pedals"><button id="hand">Əl əyləci</button><button id="brk">Əyləc</button><button id="gas">Qaz</button></div>
   <div id="shift"><button id="sDn">− ötür.</button><button id="sUp">+ ötür.</button></div>
 </div>
 <div id="menu"><div>
   <h1>Driver Yevlax</h1>
-  <p id="intro">Yevlaxın real küçə xəritəsi, klassik arxa ötürücülü sedan. Küçələr, çay, dəmiryolu və bina konturları həqiqidir. Binaların üzü və hündürlüyü hələ təxminidir.</p>
+  <p id="intro">Yevlaxın real küçə xəritəsində VAZ sürün, düşüb piyada gəzin, başqa maşına minin. Küçələr və bina konturları həqiqidir, binaların üzü və mağaza lövhələri hələ təxminidir.</p>
   <span class="lbl">Haradan başlayaq?</span><div class="opts" id="spots"></div>
-  <span class="lbl">Maşının rəngi</span><div class="opts" id="cols"></div>
+  <span class="lbl">Maşın</span><div class="opts" id="cars"></div>
+  <span class="lbl">Rəng</span><div class="opts" id="cols"></div>
   <button id="go" disabled>Şəhər yüklənir…</button>
-  <p id="keys"><span class="kb">W A S D və ya oxlar: sürmək. Boşluq: əl əyləci. C: kamera. N: gecə. G: mexanika, Q və E: ötürücü. R: yola qaytar.</span><span class="tc">Solda sükanı fırladın, sağda pedalları basın. Dayanandan sonra əyləci saxlasanız, maşın geri gedir. Telefonu yan tutmaq daha rahatdır.</span></p>
+  <p id="keys"><span class="kb">W A S D və ya oxlar: sürmək. Boşluq: əl əyləci. F: düşmək və minmək. Shift: qaçmaq. Siçanla ətrafa baxın. C: kamera. N: günün vaxtı. H: siqnal. G: mexanika, Q və E: ötürücü. R: yola qaytar.</span><span class="tc">Solda sükanı fırladın, sağda pedalları basın. Dayanandan sonra əyləci saxlasanız, maşın geri gedir. Dayananda "Düş" düyməsi çıxır, ekranı sürüşdürüb ətrafa baxın. Telefonu yan tutmaq daha rahatdır.</span></p>
   <p id="src">Xəritə: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, Microsoft, <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (ODbL)</p>
 </div></div>
 <script src="physics.js"></script>
 <script src="map.js"></script>
+<script src="models.js"></script>
+<script src="life.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

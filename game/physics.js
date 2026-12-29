@@ -14,7 +14,7 @@
     for (let i = 1; i < TORQUE.length; i++)
       if (rpm <= TORQUE[i][0]) {
         const [x0, y0] = TORQUE[i - 1], [x1, y1] = TORQUE[i];
-        return y0 + (y1 - y0) * (rpm - x0) / (x1 - x0);
+        return (y0 + (y1 - y0) * (rpm - x0) / (x1 - x0)) * (SPEC.power || 1);
       }
     return 0;
   }
